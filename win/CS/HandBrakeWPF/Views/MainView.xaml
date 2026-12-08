@@ -523,7 +523,7 @@
         </StackPanel>
 
         <!--  Main Body  -->
-        <Grid Grid.Row="1" x:Name="mainBodyGrid">
+        <Grid Grid.Row="1" x:Name="mainBodyGrid" Background="{DynamicResource Ui.Light2}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -537,7 +537,9 @@
 
             <!--  Main Controls  -->
             <!--  Source  -->
-            <Grid Margin="10,5,5,5" IsEnabled="{Binding HasSource, Converter={StaticResource booleanConverter}, ConverterParameter=false}"
+            <Border Margin="12,10,12,4" Padding="8" CornerRadius="16" BorderThickness="1"
+                    Background="{DynamicResource Ui.Background}" BorderBrush="{DynamicResource Ui.ContrastLight}">
+            <Grid Margin="0" IsEnabled="{Binding HasSource, Converter={StaticResource booleanConverter}, ConverterParameter=false}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch">
                 <Grid.RowDefinitions>
@@ -632,6 +634,7 @@
                     </StackPanel>
                 </Grid>
             </Grid>
+            </Border>
 
             <!--  Presets Options  -->
             <StackPanel Grid.Row="1" Orientation="Horizontal"  Margin="10,10,10,5" IsEnabled="{Binding HasSource, Converter={StaticResource booleanConverter}, ConverterParameter=false}">
@@ -671,9 +674,11 @@
                 </StackPanel>
             </StackPanel>
 
-            <!--  Tab Control  -->
+            <!--  Tab Control, tucked behind "Advanced settings"  -->
+            <!-- shortcut: header is English only, move to Resources.resx if the app gets translated -->
+            <Expander Grid.Row="2" Margin="16,8,12,6" Header="Advanced settings" IsExpanded="False" VerticalAlignment="Stretch">
             <TabControl Name="tabControl" IsEnabled="{Binding HasSource, Converter={StaticResource booleanConverter}, ConverterParameter=false}"
-                        Grid.Row="2" Margin="15,10,10,6"
+                        Margin="0,6,0,0"
                         SelectedIndex="{Binding SelectedTab}"
                         HorizontalAlignment="Stretch" 
                         VerticalAlignment="Stretch"
@@ -704,10 +709,13 @@
                     <views:MetaDataView DataContext="{Binding MetaDataViewModel}"  />
                 </TabItem>-->
             </TabControl>
+            </Expander>
 
             <!--  Destination  -->
-            <StackPanel Grid.Row="3" IsEnabled="{Binding HasSource, Converter={StaticResource booleanConverter}, ConverterParameter=false}"
-                        Margin="10,5,10,15"
+            <Border Grid.Row="3" Margin="12,4,12,12" Padding="8" CornerRadius="16" BorderThickness="1"
+                    Background="{DynamicResource Ui.Background}" BorderBrush="{DynamicResource Ui.ContrastLight}">
+            <StackPanel IsEnabled="{Binding HasSource, Converter={StaticResource booleanConverter}, ConverterParameter=false}"
+                        Margin="0"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch">
                 <Grid>
@@ -748,9 +756,10 @@
                     />
                 </Grid>
             </StackPanel>
+            </Border>
         </Grid>
 
-        <!-- Preset Panel 
+        <!-- Preset Panel
              Note, we have an empty grid here to fill in gaps in the click area such that we can always toggle it off when clicking off the control.
         -->
         <Grid Panel.ZIndex="-1" x:Name="clickOffArea" IsHitTestVisible="True" Visibility="{Binding IsPresetPaneDisplayed, Converter={StaticResource boolToVisConverter}}" Grid.Row="1" Background="Transparent" 
