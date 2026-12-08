@@ -196,7 +196,7 @@ u dan tot de Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Bo
     <value>Weet u het zeker?</value>
   </data>
   <data name="HandBrake_Title" xml:space="preserve">
-    <value>HandBrake</value>
+    <value>MyBrake</value>
   </data>
   <data name="Main_AlreadyEncoding" xml:space="preserve">
     <value>HandBrake is al aan het coderen.</value>

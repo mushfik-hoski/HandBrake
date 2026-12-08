@@ -190,7 +190,7 @@ Source Maximum:  Always encode at the sources resolution where possible.</value>
     <value>آیا مطمئن هستید؟</value>
   </data>
   <data name="HandBrake_Title" xml:space="preserve">
-    <value>HandBrake</value>
+    <value>MyBrake</value>
   </data>
   <data name="Main_AlreadyEncoding" xml:space="preserve">
     <value>Handbrake در حال فشرده‌سازی است.</value>

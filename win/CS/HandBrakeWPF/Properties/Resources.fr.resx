@@ -195,7 +195,7 @@ avec ce programme; sinon écrivez à la Free Software Foundation, Inc.,
     <value>Êtes-vous sûr ?</value>
   </data>
   <data name="HandBrake_Title" xml:space="preserve">
-    <value>HandBrake</value>
+    <value>MyBrake</value>
   </data>
   <data name="Main_AlreadyEncoding" xml:space="preserve">
     <value>HandBrake est déjà en train d'encoder.</value>

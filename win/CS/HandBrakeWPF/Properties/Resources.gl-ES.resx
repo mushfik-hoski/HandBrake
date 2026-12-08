@@ -184,7 +184,7 @@ Deberías recibir unha copia da Licenza Pública Xeral de GNU xunto con este pro
     <value>Estás certo?</value>
   </data>
   <data name="HandBrake_Title" xml:space="preserve">
-    <value>HandBrake</value>
+    <value>MyBrake</value>
   </data>
   <data name="Main_AlreadyEncoding" xml:space="preserve">
     <value>HandBrake xa está codificando.</value>

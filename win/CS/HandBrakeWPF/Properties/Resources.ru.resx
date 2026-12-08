@@ -196,7 +196,7 @@ Source maximum: кодирование всегда будет происход�
     <value>Вы уверены?</value>
   </data>
   <data name="HandBrake_Title" xml:space="preserve">
-    <value>HandBrake</value>
+    <value>MyBrake</value>
   </data>
   <data name="Main_AlreadyEncoding" xml:space="preserve">
     <value>HandBrake уже кодирует.</value>

@@ -195,7 +195,7 @@ Boston, MA 02110-1301, USA.</value>
     <value>Sei sicuro?</value>
   </data>
   <data name="HandBrake_Title" xml:space="preserve">
-    <value>HandBrake</value>
+    <value>MyBrake</value>
   </data>
   <data name="Main_AlreadyEncoding" xml:space="preserve">
     <value>HandBrake sta già convertendo.</value>

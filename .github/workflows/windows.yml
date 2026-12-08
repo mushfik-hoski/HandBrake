@@ -166,7 +166,7 @@ jobs:
     - name: Build Windows GUI
       shell: pwsh
       run: |
-        dotnet msbuild win\cs\build.xml /t:x64 /p:PfxFile=$env:SigningCertificate /p:PfxPwd=${{ secrets.HandBrakeTeam_pfx_pwd }} /p:SignTimestampServer=http://time.certum.pl/
+        dotnet msbuild win\cs\build.xml /t:x64 /p:Profile=Release /p:PfxFile=$env:SigningCertificate /p:PfxPwd=${{ secrets.HandBrakeTeam_pfx_pwd }} /p:SignTimestampServer=http://time.certum.pl/
 
     - name: Prepare Package
       run: |

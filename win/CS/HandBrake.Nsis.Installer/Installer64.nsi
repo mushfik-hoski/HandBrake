@@ -4,10 +4,10 @@
  	   Homepage: <http://HandBrake.fr/>.
  	   It may be used under the terms of the GNU General Public License. */
 
-!define PRODUCT_NAME "HandBrake"
+!define PRODUCT_NAME "MyBrake"
 !define PRODUCT_VERSION "1.11.2"
 !define PRODUCT_VERSION_NUMBER "1.11.2"
-!define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\HandBrake.exe"
+!define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\MyBrake.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
 !define PRODUCT_UNINST_ROOT_KEY "HKLM"
 
@@ -27,7 +27,7 @@ ManifestDPIAware true
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "You are now aware of your rights. Click Next to continue."
 
 !define MUI_WELCOMEFINISHPAGE_BITMAP "InstallerBackground.bmp"
-!define MUI_TEXT_WELCOME_INFO_TEXT "Setup will guide you through the installation of HandBrake.$\r$\n$\r$\nIt is recommended you close any running instances of HandBrake before running setup.$\r$\n$\r$\nWARNING: Before updating, please make sure that there are no pending encodes in the Queue. Please make sure you have backed up any presets and made a note of your settings.$\r$\n$\r$\nHandBrake requires Microsoft .NET *Desktop* Runtime 10. If this is not installed, you will be prompted to install it when you first run the app."
+!define MUI_TEXT_WELCOME_INFO_TEXT "Setup will guide you through the installation of MyBrake.$\r$\n$\r$\nIt is recommended you close any running instances of HandBrake before running setup.$\r$\n$\r$\nWARNING: Before updating, please make sure that there are no pending encodes in the Queue. Please make sure you have backed up any presets and made a note of your settings.$\r$\n$\r$\nHandBrake requires Microsoft .NET *Desktop* Runtime 10. If this is not installed, you will be prompted to install it when you first run the app."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Create desktop shortcut (all users)"
 !define MUI_FINISHPAGE_RUN_FUNCTION "desktopShortcut"
@@ -60,7 +60,7 @@ OutFile "HandBrake-${PRODUCT_VERSION_NUMBER}-x86_64-Win_GUI.exe"
 !include LogicLib.nsh
 !include x64.nsh
 
-InstallDir "$PROGRAMFILES64\HandBrake"
+InstallDir "$PROGRAMFILES64\MyBrake"
 InstallDirRegKey HKLM "${PRODUCT_DIR_REGKEY}" ""
 ShowInstDetails show
 ShowUnInstDetails show
@@ -129,12 +129,12 @@ Section "HandBrake" SectionApp
   
   ; Start Menu Shortcut for All users.   
   SetShellVarContext all
-  CreateDirectory "$SMPROGRAMS\HandBrake"
-  CreateShortCut "$SMPROGRAMS\HandBrake\HandBrake.lnk" "$INSTDIR\HandBrake.exe"
+  CreateDirectory "$SMPROGRAMS\MyBrake"
+  CreateShortCut "$SMPROGRAMS\MyBrake\MyBrake.lnk" "$INSTDIR\HandBrake.exe"
 SectionEnd
 
 Section -AdditionalIcons
-  CreateShortCut "$SMPROGRAMS\HandBrake\Uninstall.lnk" "$INSTDIR\uninst.exe"
+  CreateShortCut "$SMPROGRAMS\MyBrake\Uninstall.lnk" "$INSTDIR\uninst.exe"
 SectionEnd
 
 Section -Post
@@ -170,25 +170,19 @@ Section Uninstall
 
   RMDir  "$INSTDIR"
 
-  Delete "$SMPROGRAMS\HandBrake\Uninstall.lnk"
-  Delete "$DESKTOP\HandBrake.lnk"
-  Delete "$SMPROGRAMS\HandBrake\HandBrake.lnk"
-  RMDir  "$SMPROGRAMS\HandBrake"
+  Delete "$SMPROGRAMS\MyBrake\Uninstall.lnk"
+  Delete "$DESKTOP\MyBrake.lnk"
+  Delete "$SMPROGRAMS\MyBrake\MyBrake.lnk"
+  RMDir  "$SMPROGRAMS\MyBrake"
   RMDir  "$INSTDIR"
 
   DeleteRegKey ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}"
   DeleteRegKey HKLM "${PRODUCT_DIR_REGKEY}"
-  
-  SetShellVarContext all
-  Delete "$SMPROGRAMS\HandBrake Nightly\Uninstall.lnk"
-  Delete "$SMPROGRAMS\HandBrake Nightly\HandBrake Nightly.lnk"
-  RMDir  "$SMPROGRAMS\HandBrake Nightly"
-  Delete "$DESKTOP\HandBrake Nightly.lnk"
   
   SetAutoClose true
 SectionEnd
 
 Function "desktopShortcut"
     SetShellVarContext all
-    CreateShortCut "$DESKTOP\HandBrake.lnk" "$INSTDIR\HandBrake.exe"
+    CreateShortCut "$DESKTOP\MyBrake.lnk" "$INSTDIR\HandBrake.exe"
 FunctionEnd
