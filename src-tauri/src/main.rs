@@ -1,0 +1,228 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use serde_json::{json, Value};
+use std::ffi::c_void;
+use std::io::Read;
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+
+const NO_WINDOW: u32 = 0x0800_0000;
+
+#[link(name = "ntdll")]
+extern "system" {
+    fn NtSuspendProcess(h: *mut c_void) -> i32;
+    fn NtResumeProcess(h: *mut c_void) -> i32;
+}
+
+#[derive(Default)]
+struct Running {
+    child: Mutex<Option<Arc<Mutex<Child>>>>,
+    cancelled: AtomicBool,
+}
+
+fn cli(app: &AppHandle) -> Result<PathBuf, String> {
+    let p = app.path().resource_dir().map_err(|e| e.to_string())?.join("HandBrakeCLI.exe");
+    if p.exists() { Ok(p) } else { Err("HandBrakeCLI is missing. Please reinstall MyBrake.".into()) }
+}
+
+fn presets_file() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|a| Path::new(&a).join("HandBrake").join("presets.json"))
+}
+
+/// Reads one video with `HandBrakeCLI --scan --json`.
+#[tauri::command]
+async fn probe(app: AppHandle, path: String) -> Result<Value, String> {
+    let exe = cli(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let out = Command::new(exe)
+            .args(["--scan", "--json", "-i", &path])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(NO_WINDOW)
+            .output()
+            .map_err(|e| e.to_string())?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let i = text.find("JSON Title Set:").ok_or("This file is not a video MyBrake can read")?;
+        let set: Value = serde_json::Deserializer::from_str(&text[i + 15..])
+            .into_iter::<Value>()
+            .next()
+            .ok_or("Could not read the video")?
+            .map_err(|e| e.to_string())?;
+        let title = set["TitleList"][0].clone();
+        if title.is_null() {
+            return Err("This file has no video in it".to_string());
+        }
+        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        Ok(json!({ "title": title, "size": size }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Reads %AppData%\HandBrake\presets.json. Read-only: this file is never written or deleted.
+#[tauri::command]
+fn user_presets() -> Value {
+    let path = presets_file().filter(|p| p.exists());
+    let data: Value = path
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
+    let (mut custom, mut groups) = (vec![], vec![]);
+    for folder in data["PresetList"].as_array().into_iter().flatten() {
+        let kids: Vec<&Value> = if folder["Folder"].as_bool() == Some(true) {
+            folder["ChildrenArray"].as_array().map(|a| a.iter().collect()).unwrap_or_default()
+        } else {
+            vec![folder]
+        };
+        let mut names = vec![];
+        for p in kids {
+            let Some(name) = p["PresetName"].as_str() else { continue };
+            names.push(name.to_string());
+            if p["Type"].as_i64() == Some(1) {
+                let (angle, hflip) = parse_rotate(p["PictureRotate"].as_str().unwrap_or(""));
+                custom.push(json!({ "name": name, "angle": angle, "hflip": hflip }));
+            }
+        }
+        let gname = folder["PresetName"].as_str().unwrap_or("Presets");
+        if !names.is_empty() {
+            groups.push(json!({ "name": gname, "presets": names }));
+        }
+    }
+    json!({ "path": path, "custom": custom, "groups": groups })
+}
+
+/// "270:1" (saved by the HandBrake app) or "angle=270:hflip=1" -> (270, 1)
+fn parse_rotate(s: &str) -> (u32, u32) {
+    let mut n = s.split(':').map(|p| p.rsplit('=').next().unwrap_or("").trim().parse::<u32>().unwrap_or(0));
+    let angle = n.next().unwrap_or(0) % 360;
+    (angle - angle % 90, n.next().unwrap_or(0).min(1))
+}
+
+/// "Encoding: task 1 of 1, 45.67 % (120.5 fps, avg 118.2 fps, ETA 00h01m10s)" -> (45.67, "1m 10s")
+fn parse_progress(line: &str) -> Option<(f64, String)> {
+    let rest = line.trim().strip_prefix("Encoding:")?;
+    let p = rest.find(" %")?;
+    let start = rest[..p].rfind(' ').map(|i| i + 1).unwrap_or(0);
+    let pct: f64 = rest[start..p].parse().ok()?;
+    let eta = rest.find("ETA ").and_then(|i| {
+        let t = rest.get(i + 4..i + 13)?; // 00h01m10s
+        let h: u32 = t.get(0..2)?.parse().ok()?;
+        let m: u32 = t.get(3..5)?.parse().ok()?;
+        let s: u32 = t.get(6..8)?.parse().ok()?;
+        Some(if h > 0 { format!("{h}h {m:02}m") } else if m > 0 { format!("{m}m {s:02}s") } else { format!("{s}s") })
+    });
+    Some((pct, eta.unwrap_or_default()))
+}
+
+#[tauri::command]
+fn encode(app: AppHandle, state: State<Running>, id: u64, args: Vec<String>) -> Result<(), String> {
+    let mut slot = state.child.lock().unwrap();
+    if slot.is_some() {
+        return Err("Another video is already encoding".into());
+    }
+    let out_path = args.iter().position(|a| a == "-o").and_then(|i| args.get(i + 1)).cloned().ok_or("No output file")?;
+    let mut child = Command::new(cli(&app)?)
+        .args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(NO_WINDOW)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut stdout = child.stdout.take().unwrap();
+    let child = Arc::new(Mutex::new(child));
+    *slot = Some(child.clone());
+    state.cancelled.store(false, Ordering::SeqCst);
+    drop(slot);
+
+    std::thread::spawn(move || {
+        let (mut buf, mut line, mut last) = ([0u8; 4096], Vec::<u8>::new(), -1.0f64);
+        while let Ok(n) = stdout.read(&mut buf) {
+            if n == 0 { break }
+            for &b in &buf[..n] {
+                if b != b'\r' && b != b'\n' { line.push(b); continue }
+                if let Some((pct, eta)) = parse_progress(&String::from_utf8_lossy(&line)) {
+                    if pct - last >= 0.1 {
+                        last = pct;
+                        let _ = app.emit("encode-progress", json!({ "id": id, "pct": pct, "eta": eta }));
+                    }
+                }
+                line.clear();
+            }
+        }
+        // stdout closed means the process is exiting, so this wait is short
+        let exited_ok = child.lock().unwrap().wait().map(|s| s.success()).unwrap_or(false);
+        let state = app.state::<Running>();
+        *state.child.lock().unwrap() = None;
+        let cancelled = state.cancelled.load(Ordering::SeqCst);
+        // HandBrakeCLI can exit 0 when a job fails to start, so also check the file was written
+        let wrote = std::fs::metadata(&out_path).map(|m| m.len() > 0).unwrap_or(false);
+        let ok = exited_ok && wrote && !cancelled;
+        if !ok {
+            let _ = std::fs::remove_file(&out_path); // only the half-written output of this job
+        }
+        let _ = app.emit("encode-done", json!({ "id": id, "ok": ok, "cancelled": cancelled }));
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn pause(state: State<Running>, on: bool) -> Result<(), String> {
+    let slot = state.child.lock().unwrap();
+    let child = slot.as_ref().ok_or("Nothing is encoding")?;
+    let h = child.lock().unwrap().as_raw_handle() as *mut c_void;
+    let r = unsafe { if on { NtSuspendProcess(h) } else { NtResumeProcess(h) } };
+    if r == 0 { Ok(()) } else { Err(format!("Could not {} (code {r:#x})", if on { "pause" } else { "resume" })) }
+}
+
+fn kill(state: &Running) {
+    if let Some(c) = state.child.lock().unwrap().as_ref() {
+        state.cancelled.store(true, Ordering::SeqCst);
+        let _ = c.lock().unwrap().kill();
+    }
+}
+
+#[tauri::command]
+fn cancel(state: State<Running>) {
+    kill(&state);
+}
+
+#[tauri::command]
+fn exists(path: String) -> bool {
+    Path::new(&path).exists()
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Running::default())
+        .invoke_handler(tauri::generate_handler![probe, user_presets, encode, pause, cancel, exists])
+        .build(tauri::generate_context!())
+        .expect("failed to start MyBrake")
+        .run(|app, e| {
+            if let RunEvent::Exit = e {
+                kill(&app.state::<Running>()); // don't leave HandBrakeCLI running (or paused) after closing
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn progress_and_rotate() {
+        let (p, eta) = parse_progress("Encoding: task 1 of 1, 45.67 % (120.5 fps, avg 118.2 fps, ETA 00h01m10s)").unwrap();
+        assert_eq!((p, eta.as_str()), (45.67, "1m 10s"));
+        assert_eq!(parse_progress("Encoding: task 1 of 1, 0.50 %").unwrap().0, 0.5);
+        assert!(parse_progress("Muxing: this may take awhile...").is_none());
+        assert_eq!(parse_rotate("270:1"), (270, 1));
+        assert_eq!(parse_rotate("angle=90:hflip=0"), (90, 0));
+        assert_eq!(parse_rotate(""), (0, 0));
+    }
+}

@@ -1,0 +1,54 @@
+name: Build MyBrake
+
+on:
+  push:
+    branches: [mybrake-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: MyBrake installer (Windows x64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Get HandBrakeCLI 1.11.2 (checksum checked)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/HandBrake/HandBrake/releases/download/1.11.2/HandBrakeCLI-1.11.2-win-x86_64.zip"
+          Invoke-WebRequest $url -OutFile cli.zip
+          $hash = (Get-FileHash cli.zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "80bfe8d5f5d11cc3ef76b834add3ed4e82dee6523ffeb435c283f88b1a21f09d") { throw "HandBrakeCLI checksum mismatch: $hash" }
+          Expand-Archive cli.zip -DestinationPath cli
+          New-Item -ItemType Directory -Force src-tauri/bin | Out-Null
+          Copy-Item (Get-ChildItem cli -Recurse -Filter HandBrakeCLI.exe | Select-Object -First 1).FullName src-tauri/bin/
+          Copy-Item (Get-ChildItem cli -Recurse -Filter COPYING | Select-Object -First 1).FullName src-tauri/bin/
+
+      - name: Make app icons
+        run: npx --yes @tauri-apps/cli@2 icon app-icon.svg -o src-tauri/icons
+
+      - name: Unit tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Build installer
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyBrake-Setup
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

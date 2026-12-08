@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyBrake</title>
+<style>
+  :root{
+    --page:#ececec; --win:#f7f7f8; --card:#fff; --line:#e6e6e8; --fill:#f1f1f4;
+    --ink:#161618; --muted:#76767e; --faint:#a6a6ae;
+    --accent:#0a6cff; --accent-2:#5aa9ff; --accent-soft:#e8f1ff;
+    --green:#34c77b; --green-2:#d3f5e2; --orange:#ff7a2e; --orange-2:#ffc8a1; --pink:#ff3d8f; --pink-2:#ffaad0;
+    --red:#e5484d; --bar:rgba(247,247,248,.72);
+    --shadow:0 30px 60px -24px rgba(0,0,0,.20),0 2px 6px rgba(0,0,0,.05);
+    --spring:cubic-bezier(.32,.72,0,1);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --page:#0e0e10; --win:#17171a; --card:#1f1f23; --line:#2e2e33; --fill:#29292e;
+      --ink:#f2f2f4; --muted:#9a9aa3; --faint:#6c6c75; --accent-soft:#16294a;
+      --green-2:#163d29; --orange-2:#4a2a17; --pink-2:#4a1a30;
+      --bar:rgba(23,23,26,.72); --shadow:0 30px 60px -24px rgba(0,0,0,.7); color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --page:#0e0e10; --win:#17171a; --card:#1f1f23; --line:#2e2e33; --fill:#29292e;
+    --ink:#f2f2f4; --muted:#9a9aa3; --faint:#6c6c75; --accent-soft:#16294a;
+    --green-2:#163d29; --orange-2:#4a2a17; --pink-2:#4a1a30;
+    --bar:rgba(23,23,26,.72); --shadow:0 30px 60px -24px rgba(0,0,0,.7); color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);
+    font:400 0.9375rem/1.45 "Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;font-optical-sizing:auto;
+    -webkit-font-smoothing:antialiased;min-height:100vh}
+  body.app{background:var(--win)}
+  body:not(.app){display:flex;justify-content:center;align-items:flex-start;padding:40px 16px}
+  button,select,input{font:inherit;color:inherit}
+  .win{width:100%;max-width:1080px;background:var(--win);min-height:100vh}
+  body:not(.app) .win{border-radius:28px;box-shadow:var(--shadow);overflow:hidden;border:1px solid var(--line);min-height:0}
+  body.app .win{max-width:none}
+
+  .bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;padding:14px 22px;
+    background:var(--bar);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%)}
+  .bar h1{margin:0;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em}
+  .bar .sp{flex:1}
+  .round{width:36px;height:36px;border-radius:50%;border:0;background:var(--fill);display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+
+  .press{transition:transform 120ms ease-out,background-color 150ms,box-shadow 150ms}
+  .press:active{transform:scale(.96)}
+  [disabled]{opacity:.45;cursor:default}
+
+  .body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;padding:6px 22px 22px;max-width:1080px;margin:0 auto}
+  .col{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;color:var(--muted);font-size:.875rem;border-bottom:1px solid var(--line)}
+  .lnk{background:none;border:0;padding:0;color:var(--accent);font-weight:500;cursor:pointer;font-size:.875rem}
+
+  .src{display:flex;gap:18px;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+  .stage{width:168px;height:104px;flex:none;border-radius:14px;background:var(--fill);position:relative;overflow:hidden}
+  .media{position:absolute;left:50%;top:50%;border-radius:8px;overflow:hidden;
+    background:linear-gradient(135deg,#bfe9ff,#9db4ff 55%,#e7ccff);transition:transform 420ms var(--spring),width 420ms var(--spring),height 420ms var(--spring)}
+  .media video{width:100%;height:100%;object-fit:fill;display:block}
+  .crop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid var(--accent);border-radius:6px;
+    box-shadow:0 0 0 999px rgba(0,0,0,.30);transition:width 420ms var(--spring),height 420ms var(--spring);pointer-events:none}
+  .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint)}
+  .src .meta{min-width:0;flex:1}
+  .src b{display:block;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tag{font-size:.75rem;font-weight:500;color:var(--muted);background:var(--fill);border-radius:999px;padding:3px 9px}
+  .drop-hint{color:var(--muted);font-size:.875rem;margin-top:4px}
+  .win.dragging .stage{outline:2px dashed var(--accent);outline-offset:3px}
+  .err{margin:0 20px 14px;padding:10px 12px;border-radius:12px;background:rgba(229,72,77,.1);color:var(--red);font-size:.875rem}
+
+  .row{display:flex;align-items:center;gap:16px;padding:14px 20px;border:0;border-bottom:1px solid var(--line);background:none;width:100%;text-align:left;cursor:pointer}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:var(--fill)}
+  .row .ic{width:44px;height:44px;flex:none}
+  .row .t{flex:1;min-width:0}
+  .row .t b{display:block;font-weight:600}
+  .row .t span{display:block;color:var(--muted);font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chev{color:var(--faint);flex:none}
+
+  .frame{padding:16px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:var(--fill);border-radius:12px;padding:3px;flex:1 1 300px}
+  .seg .sel{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:9px;background:var(--card);
+    box-shadow:0 1px 3px rgba(0,0,0,.14);transition:transform 380ms var(--spring)}
+  .seg button{position:relative;z-index:1;border:0;background:none;padding:9px 6px;border-radius:9px;cursor:pointer;font-weight:500;font-size:.875rem;
+    display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}
+  .seg button[aria-pressed="true"]{color:var(--ink)}
+  .seg i{display:inline-block;border:2px solid currentColor;border-radius:3px;flex:none}
+  .sizes{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+  .pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-size:.875rem;font-weight:500;cursor:pointer}
+  .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .tools{display:flex;gap:8px}
+  .tool{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;color:var(--accent)}
+  .tool[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+  .tool.ghost{color:var(--muted)}
+
+  .chips{display:flex;gap:10px;flex-wrap:wrap}
+  .chip{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:6px 16px 6px 6px;font-weight:500;cursor:pointer;color:#161618;white-space:nowrap}
+  .chip i{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.78);display:grid;place-items:center;font-style:normal;font-size:.75rem;font-weight:700}
+  .chip[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+  .c1{background:linear-gradient(90deg,#ffd9c2,#ffa877)} .c2{background:linear-gradient(90deg,#ffe6b8,#ffcf73)}
+  .c3{background:linear-gradient(90deg,#f6dcff,#e0a8f5)} .c4{background:linear-gradient(90deg,#d9f6e4,#9fe3b9)}
+  .cfb{background:linear-gradient(90deg,#dbe8ff,#8fb4ff)} .cmore{background:var(--fill);color:var(--ink)}
+  .more{display:none;margin-top:10px}
+  .more.open{display:block}
+  .more select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+
+  details.adv summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem;padding:2px}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary svg{transition:transform 300ms var(--spring)}
+  details.adv[open] summary svg{transform:rotate(90deg)}
+  .advbox{margin-top:12px;padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+  .field label{display:block;font-size:.8125rem;color:var(--muted);margin-bottom:6px}
+  .field select,.field input[type=range]{width:100%}
+  .field select{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+  .seg2{display:flex;background:var(--fill);border-radius:10px;padding:3px}
+  .seg2 button{flex:1;border:0;background:none;padding:7px;border-radius:8px;cursor:pointer;font-weight:500;font-size:.875rem;color:var(--muted)}
+  .seg2 button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+  .range-ends{display:flex;justify-content:space-between;font-size:.75rem;color:var(--faint)}
+
+  .go{width:100%;border:0;border-radius:18px;padding:18px;font-weight:600;font-size:1.0625rem;letter-spacing:-.01em;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,var(--accent-2),var(--accent));box-shadow:0 10px 24px -10px rgba(10,108,255,.7),inset 0 1px 0 rgba(255,255,255,.35)}
+  .go.busy{background:linear-gradient(180deg,#ff9a5a,#ff6a24);box-shadow:0 10px 24px -10px rgba(255,106,36,.7),inset 0 1px 0 rgba(255,255,255,.35)}
+  .stat{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+  .stat div{background:var(--card);padding:14px 18px}
+  .stat small{display:block;color:var(--muted);font-size:.75rem}
+  .stat b{font-size:1.125rem;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .q{padding:12px 14px 12px 18px;border-bottom:1px solid var(--line);font-size:.875rem;cursor:pointer}
+  .q:last-child{border-bottom:0}
+  .q.cur{background:var(--fill)}
+  .q .n{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .q .n b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .q .n span{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .q .x{width:26px;height:26px;border-radius:50%;border:0;background:none;color:var(--faint);display:grid;place-items:center;cursor:pointer;flex:none}
+  .q .x:hover{background:var(--line);color:var(--ink)}
+  .track{height:6px;border-radius:6px;background:var(--fill);margin-top:8px;overflow:hidden}
+  .q.cur .track{background:var(--line)}
+  .fill{height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width 250ms linear}
+  .q.done .fill{background:linear-gradient(90deg,#7fe0a8,var(--green))}
+  .q.failed .fill{background:var(--red)}
+  .qempty{padding:18px;color:var(--faint);font-size:.875rem;text-align:center}
+
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  @media (max-width:860px){ .body{grid-template-columns:1fr} }
+  @media (max-width:560px){
+    body:not(.app){padding:0}
+    body{padding-bottom:92px !important}
+    .win{border-radius:0 !important;border:0 !important;box-shadow:none !important}
+    .bar{padding:12px 16px}
+    .body{padding:4px 16px 24px;gap:14px}
+    .head,.src,.row,.frame,.advbox{padding-left:16px;padding-right:16px}
+    .src{flex-direction:column;align-items:stretch}
+    .stage{width:100%;height:180px}
+    .seg button span{display:none}
+    .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none}
+    .chip{flex:none}
+    .go{position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:7}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{transition-duration:1ms !important}
+  }
+  @media (prefers-reduced-transparency: reduce){ .bar{background:var(--win);backdrop-filter:none;-webkit-backdrop-filter:none} }
+  @media (prefers-contrast: more){ :root{--line:#9a9aa3} .bar{background:var(--win)} }
+</style>
+</head>
+<body>
+<div class="win" id="win">
+  <header class="bar">
+    <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#0a6cff"/></linearGradient>
+        <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      </defs>
+      <path d="M32 2c17 0 22 1 26 4s4 9 4 26-1 22-4 26-9 4-26 4-22-1-26-4-4-9-4-26 1-22 4-26S15 2 32 2z" fill="url(#lg)"/>
+      <path d="M32 2c17 0 22 1 26 4s4 9 4 26H2C2 15 3 10 6 6s9-4 26-4z" fill="url(#gl)"/>
+      <g fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round">
+        <path d="M23 18.5 L32.6 24.4 L30 29.6 L33.6 33.4 L30.6 41.9 L23 46.5 Z"/>
+        <path d="M35.6 25.4 L47.5 33 L33.6 42.9 L36.6 34.4 L33 30.6 Z"/>
+      </g>
+    </svg>
+    <h1>MyBrake</h1>
+    <div class="sp"></div>
+    <button class="round press" id="theme" aria-label="Switch light or dark mode" title="Light / dark mode">
+      <svg id="themeIc" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></svg>
+    </button>
+  </header>
+
+  <div class="body">
+    <main class="col">
+      <section class="card" aria-label="Source">
+        <div class="head"><span>Source</span><button class="lnk" id="open">Add files…</button></div>
+        <div class="src">
+          <div class="stage" id="stage">
+            <div class="media" id="media"></div>
+            <div class="crop" id="crop" hidden></div>
+            <div class="empty" id="empty"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+          </div>
+          <div class="meta">
+            <b id="fname">Drop videos here</b>
+            <div class="tags" id="tags"></div>
+            <div class="drop-hint" id="hint">or use Add files…</div>
+          </div>
+        </div>
+        <div class="err" id="err" hidden></div>
+        <button class="row press" id="rowVideo">
+          <svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="34" height="28" rx="7" fill="var(--green)"/><rect x="11" y="14" width="33" height="28" rx="7" fill="var(--green-2)"/><circle cx="21" cy="23" r="3.2" fill="var(--green)"/><path d="M14 40l10-11 6 6 4-4 9 9z" fill="var(--green)"/></svg>
+          <span class="t"><b>Video</b><span id="vdesc"></span></span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="row press" id="rowAudio">
+          <svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="4" width="34" height="40" rx="9" fill="var(--orange-2)"/><rect x="15" y="15" width="18" height="3.6" rx="1.8" fill="var(--orange)"/><rect x="15" y="22" width="18" height="3.6" rx="1.8" fill="var(--orange)"/><rect x="15" y="29" width="11" height="3.6" rx="1.8" fill="var(--orange)"/></svg>
+          <span class="t"><b>Audio</b><span id="adesc"></span></span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="row press" id="rowSave">
+          <svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h9l4 4h15a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="var(--pink-2)"/><path d="M4 12a6 6 0 0 1 6-6h9l4 4h15a6 6 0 0 1 6 6v1H4z" fill="var(--pink)"/><circle cx="36" cy="38" r="9" fill="var(--card)"/><path d="M30.5 41a3.5 3.5 0 0 1 .5-7 4.6 4.6 0 0 1 8.8 1.3A3 3 0 0 1 39.5 41z" fill="var(--pink)"/></svg>
+          <span class="t"><b>Save to</b><span id="sdesc">Same folder as the video</span></span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </section>
+
+      <section class="card" aria-label="Frame">
+        <div class="frame">
+          <div class="seg" id="seg" role="group" aria-label="Orientation">
+            <span class="sel" id="segSel"></span>
+            <button data-o="h" aria-pressed="true" title="Horizontal"><i style="width:18px;height:11px"></i><span>Horizontal</span></button>
+            <button data-o="v" aria-pressed="false" title="Vertical"><i style="width:11px;height:18px"></i><span>Vertical</span></button>
+            <button data-o="s" aria-pressed="false" title="Square"><i style="width:14px;height:14px"></i><span>Square</span></button>
+          </div>
+          <div class="tools" role="group" aria-label="Rotate and flip">
+            <button class="tool press" id="rotL" aria-label="Rotate left" title="Rotate left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/></svg></button>
+            <button class="tool press" id="rotR" aria-label="Rotate right" title="Rotate right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg></button>
+            <button class="tool press" id="flipH" aria-pressed="false" aria-label="Flip side to side" title="Flip side to side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z" fill="currentColor"/></svg></button>
+            <button class="tool press" id="flipV" aria-pressed="false" aria-label="Flip upside down" title="Flip upside down"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M7 8l5-5 5 5z"/><path d="M7 16l5 5 5-5z" fill="currentColor"/></svg></button>
+            <button class="tool ghost press" id="resetFrame" aria-label="Undo rotate and flip" title="Undo rotate and flip"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+          </div>
+          <div class="sizes" id="sizes" role="group" aria-label="Size"></div>
+        </div>
+      </section>
+
+      <div class="chips" id="chips" role="group" aria-label="Presets"></div>
+      <div class="more" id="more"><select id="moreSel" aria-label="All HandBrake presets"></select></div>
+
+      <details class="adv" id="adv">
+        <summary><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>Advanced settings</summary>
+        <div class="card advbox">
+          <div class="field"><label>Encoder</label><div class="seg2" id="encSeg"><button data-v="H.264">H.264</button><button data-v="H.265">H.265</button></div></div>
+          <div class="field"><label>Format</label><div class="seg2" id="fmtSeg"><button data-v="MP4">MP4</button><button data-v="MKV">MKV</button></div></div>
+          <div class="field"><label for="rf">Quality <span id="rfVal"></span></label><input type="range" id="rf" min="14" max="32" step="1"><div class="range-ends"><span>Best</span><span>Smallest</span></div></div>
+          <div class="field"><label for="ab">Audio</label><select id="ab"><option value="96">96 kbps</option><option value="128">128 kbps</option><option value="160">160 kbps</option><option value="256">256 kbps</option></select></div>
+          <div class="field"><label for="fps">Frame rate</label><select id="fps"><option value="">Same as video</option><option value="24">24</option><option value="25">25</option><option value="30">30</option><option value="60">60</option></select></div>
+        </div>
+      </details>
+    </main>
+
+    <aside class="col">
+      <button class="go press" id="go">Start</button>
+      <div class="card">
+        <div class="stat">
+          <div><small>Estimated size</small><b id="est">—</b></div>
+          <div><small>Time left</small><b id="eta">—</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="head"><span>Queue</span><button class="lnk" id="clear">Clear done</button></div>
+        <div id="queue"></div>
+      </div>
+    </aside>
+  </div>
+  <div class="sr" aria-live="polite" id="live"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const T = window.__TAURI__;
+if (T) document.body.classList.add('app');
+
+/* ---------- sizes and presets ---------- */
+const SIZES = {
+  h: [['4K','3840×2160'],['1080p','1920×1080'],['720p','1280×720']],
+  v: [['1080×1920','1080×1920'],['4:5','1080×1350'],['720×1280','720×1280']],
+  s: [['1080','1080×1080'],['720','720×720']],
+};
+const SAME_CLASS = { '3840×2160':{v:'1080×1920',s:'1080×1080'}, '1920×1080':{v:'1080×1920',s:'1080×1080'}, '1280×720':{v:'720×1280',s:'720×720'},
+                     '1080×1920':{h:'1920×1080',s:'1080×1080'}, '1080×1350':{h:'1920×1080',s:'1080×1080'}, '720×1280':{h:'1280×720',s:'720×720'},
+                     '1080×1080':{h:'1920×1080',v:'1080×1920'}, '720×720':{h:'1280×720',v:'720×1280'} };
+// MyBrake's own presets. Facebook: H.264 8 Mbps, max 30 fps, web-optimised MP4, well under the 4 GB limit.
+const PRESETS = [
+  {id:'fast',   label:'Fast 1080p',      icon:'★', cls:'c1',  size:'1920×1080', codec:'H.264', rf:22, ab:160},
+  {id:'fbfeed', label:'FB Ads · 4:5',    icon:'f', cls:'cfb', o:'v', size:'1080×1350', codec:'H.264', vb:8000, ab:128, fps:'30', fmt:'MP4'},
+  {id:'fbreel', label:'FB Ads · 9:16',   icon:'f', cls:'cfb', o:'v', size:'1080×1920', codec:'H.264', vb:8000, ab:128, fps:'30', fmt:'MP4'},
+  {id:'fbsq',   label:'FB Ads · Square', icon:'f', cls:'cfb', o:'s', size:'1080×1080', codec:'H.264', vb:8000, ab:128, fps:'30', fmt:'MP4'},
+  {id:'yt',     label:'YouTube 4K',      icon:'▶', cls:'c2',  size:'3840×2160', codec:'H.265', rf:20, ab:256},
+  {id:'small',  label:'Smallest file',   icon:'↓', cls:'c4',  size:'1280×720',  codec:'H.265', rf:28, ab:96},
+];
+
+/* ---------- state ---------- */
+const st = { o:'h', size:'1920×1080', rot:0, fh:false, fv:false, preset:'fast', hb:null,
+             codec:'H.264', fmt:'MP4', rf:22, vb:0, ab:160, fps:'', outDir:'' };
+let queue = [], curId = null, nextId = 1, running = null, paused = false;
+let userPresets = { path:null, custom:[], all:[] };
+
+/* ---------- backend (Tauri) or demo mode (plain browser) ---------- */
+const api = T ? {
+  invoke: (c,a) => T.core.invoke(c,a),
+  src: p => T.core.convertFileSrc(p),
+  openFiles: () => T.dialog.open({ multiple:true, filters:[{name:'Video', extensions:['mp4','mov','mkv','avi','m4v','webm','wmv','mts','m2ts','ts','flv','3gp','mpg','mpeg']}] }),
+  pickFolder: () => T.dialog.open({ directory:true }),
+  listen: (e,f) => T.event.listen(e,f),
+} : null;
+
+/* ---------- pure helpers (also used by the self-check below) ---------- */
+const even = x => Math.max(0, Math.floor(x/2)*2);
+const dims = s => s.split('×').map(Number);
+const turnOf = rot => ((rot%360)+360)%360;
+function orientOf(w,h){ return w===h ? 's' : (w>h ? 'h' : 'v'); }
+
+// HandBrake applies crop AFTER rotation and never stretches, so crop in the rotated frame.
+const rotArg = s => `--rotate=angle=${(turnOf(s.rot) + (s.fv ? 180 : 0)) % 360}:hflip=${(s.fh !== s.fv) ? 1 : 0}`;
+function frameArgs(info, s){
+  const a = [];
+  if (turnOf(s.rot) || s.fh || s.fv) a.push(rotArg(s));
+  const [tw,th] = dims(s.size);
+  const side = turnOf(s.rot) % 180 !== 0;
+  const rw = side ? info.h : info.w, rh = side ? info.w : info.h;
+  let T=0,B=0,L=0,R=0;
+  if (rw/rh > tw/th) { L = R = even((rw - rh*tw/th)/2); } else { T = B = even((rh - rw*th/tw)/2); }
+  a.push('--crop', `${T}:${B}:${L}:${R}`, '-w', String(tw), '-l', String(th), '--non-anamorphic');
+  return a;
+}
+
+function buildArgs(item, s, out){
+  const a = ['-i', item.path, '-o', out];
+  if (s.hb) {
+    if (s.hb.custom && userPresets.path) a.push('--preset-import-file', userPresets.path);
+    a.push('-Z', s.hb.name);
+    // always pass rotation: it replaces the preset's own, which the GUI saves in a format CLI 1.11.2 rejects ("270:1")
+    a.push(rotArg(s));
+    // shortcut: with a HandBrake preset, frame/size only apply if you touched them; the preset decides the rest
+    if (s.frameTouched) a.push(...frameArgs(item.info, s).filter(x => !x.startsWith('--rotate')));
+    return a;
+  }
+  a.push('-f', s.fmt === 'MKV' ? 'av_mkv' : 'av_mp4');
+  if (s.fmt === 'MP4') a.push('-O');
+  a.push('-e', s.codec === 'H.265' ? 'x265' : 'x264');
+  if (s.vb) a.push('-b', String(s.vb)); else a.push('-q', String(s.rf));
+  if (s.fps) a.push('-r', s.fps, '--pfr');
+  a.push('-E', 'av_aac', '-B', String(s.ab), '--mixdown', 'stereo');
+  a.push(...frameArgs(item.info, s));
+  return a;
+}
+
+function estimateMB(info, s){
+  if (!info) return null;
+  if (s.hb) return null;
+  if (s.vb) return (s.vb + s.ab) * info.dur / 8 / 1000;
+  // shortcut: rough bits-per-pixel guess for quality mode; real size depends on the footage
+  const [w,h] = dims(s.size), fps = Math.min(Number(s.fps) || info.fps || 30, 60);
+  const bpp = (s.codec === 'H.265' ? 0.045 : 0.07) * Math.pow(0.89, s.rf - 22);
+  return (w*h*fps*bpp*info.dur/8 + s.ab*1000*info.dur/8) / 1e6;
+}
+const fmtMB = mb => mb == null ? '—' : mb >= 1000 ? (mb/1000).toFixed(1)+' GB' : Math.max(1, Math.round(mb))+' MB';
+const fmtBytes = b => b >= 1e9 ? (b/1e9).toFixed(1)+' GB' : (b/1e6).toFixed(0)+' MB';
+const fmtDur = s => { s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
+const baseName = p => p.split(/[\\/]/).pop();
+const dirName = p => p.replace(/[\\/][^\\/]*$/, '');
+
+/* ---------- rendering ---------- */
+function curItem(){ return queue.find(q => q.id === curId) || null; }
+
+function renderFrame(){
+  const idx = {h:0,v:1,s:2}[st.o];
+  $('segSel').style.transform = `translateX(${idx*100}%)`;
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === st.o));
+  if (!SIZES[st.o].some(x => x[1] === st.size)) st.size = SIZES[st.o][0][1];
+  $('sizes').innerHTML = SIZES[st.o].map(([l,v]) => `<button class="pill press" data-s="${v}" aria-pressed="${v===st.size}" title="${v}">${l}</button>`).join('');
+  $('flipH').setAttribute('aria-pressed', st.fh); $('flipV').setAttribute('aria-pressed', st.fv);
+
+  const it = curItem(), stage = $('stage').getBoundingClientRect(), media = $('media'), crop = $('crop');
+  $('empty').hidden = !!it;
+  if (!it) { media.style.width = media.style.height = '0'; crop.hidden = true; return; }
+  const {w,h} = it.info, side = turnOf(st.rot) % 180 !== 0;
+  const rw = side ? h : w, rh = side ? w : h;
+  const k = Math.min((stage.width-16)/rw, (stage.height-16)/rh);
+  media.style.width = (w*k)+'px'; media.style.height = (h*k)+'px';
+  media.style.transform = `translate(-50%,-50%) rotate(${st.rot}deg) scale(${st.fh?-1:1},${st.fv?-1:1})`;
+  const showCrop = !st.hb || st.frameTouched;
+  crop.hidden = !showCrop;
+  if (showCrop) {
+    const [tw,th] = dims(st.size), box = Math.min(rw*k/tw, rh*k/th);
+    crop.style.width = (tw*box)+'px'; crop.style.height = (th*box)+'px';
+  }
+}
+
+function renderChips(){
+  const own = PRESETS.map(p => `<button class="chip press ${p.cls}" data-p="${p.id}" aria-pressed="${st.preset===p.id}"><i>${p.icon}</i>${p.label}</button>`);
+  const mine = userPresets.custom.map(p => `<button class="chip press c3" data-hb="${encodeURIComponent(p.name)}" data-custom="1" aria-pressed="${!!st.hb && st.hb.name===p.name}"><i>✦</i>${escapeHtml(p.name)}</button>`);
+  const otherHb = st.hb && !st.hb.custom;
+  $('chips').innerHTML = own.concat(mine).join('') +
+    `<button class="chip press cmore" id="moreBtn" aria-expanded="${$('more').classList.contains('open')}" aria-pressed="${otherHb}"><i>⋯</i>${otherHb ? escapeHtml(st.hb.name) : 'More'}</button>`;
+}
+
+function renderSummary(){
+  const it = curItem();
+  if (st.hb) {
+    $('vdesc').textContent = `HandBrake preset: ${st.hb.name}` + (st.frameTouched ? ` · ${st.size}` : '');
+    $('adesc').textContent = 'From the preset';
+  } else {
+    const q = st.vb ? `${st.vb/1000} Mbps` : `Quality ${st.rf}`;
+    $('vdesc').textContent = [st.codec, st.size, q, st.fps ? st.fps+' fps' : '', st.fmt].filter(Boolean).join(' · ');
+    $('adesc').textContent = `AAC stereo ${st.ab} kbps`;
+  }
+  $('sdesc').textContent = st.outDir || 'Same folder as the video';
+  $('est').textContent = fmtMB(estimateMB(it && it.info, st));
+  // advanced controls mirror the state
+  document.querySelectorAll('#encSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.codec));
+  document.querySelectorAll('#fmtSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.fmt));
+  $('rf').value = st.rf; $('rfVal').textContent = st.vb ? '(fixed bitrate)' : st.rf; $('ab').value = String(st.ab); $('fps').value = st.fps;
+}
+
+function renderSource(){
+  const it = curItem();
+  $('fname').textContent = it ? it.name : 'Drop videos here';
+  $('hint').hidden = !!it;
+  $('tags').innerHTML = it ? [`${it.info.w}×${it.info.h}`, `${(Math.round(it.info.fps*100)/100)} fps`, fmtDur(it.info.dur), it.size ? fmtBytes(it.size) : '']
+    .filter(Boolean).map(t => `<span class="tag">${t}</span>`).join('') : '';
+  const media = $('media');
+  if (!it) { media.innerHTML = ''; return; }
+  if (media.dataset.path !== it.path) {
+    media.dataset.path = it.path;
+    media.innerHTML = api ? `<video muted preload="metadata" src="${api.src(it.path)}#t=1"></video>` : '';
+    const v = media.querySelector('video'); if (v) v.onerror = () => v.remove();
+  }
+}
+
+function renderQueue(){
+  const icons = { x:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' };
+  $('queue').innerHTML = queue.length ? queue.map(q => {
+    const label = q.status === 'running' ? (paused ? 'Paused' : Math.round(q.pct)+'%') : ({ready:'Ready', done:'Done', failed:'Failed', cancelled:'Cancelled'})[q.status];
+    const xLabel = q.status === 'running' ? 'Cancel' : 'Remove';
+    return `<div class="q ${q.status} ${q.id===curId?'cur':''}" data-id="${q.id}"><div class="n"><b title="${escapeHtml(q.path)}">${escapeHtml(q.name)}</b><span>${label}</span>
+      <button class="x" data-x="${q.id}" aria-label="${xLabel} ${escapeHtml(q.name)}" title="${xLabel}">${icons.x}</button></div>
+      <div class="track"><div class="fill" style="width:${q.status==='done'?100:q.pct}%"></div></div></div>`;
+  }).join('') : '<div class="qempty">No videos yet</div>';
+  const any = queue.some(q => q.status === 'ready');
+  const go = $('go');
+  go.textContent = running ? (paused ? 'Resume' : 'Pause') : 'Start';
+  go.classList.toggle('busy', !!running && !paused);
+  go.disabled = !running && !any;
+}
+
+function render(){ renderSource(); renderFrame(); renderChips(); renderSummary(); renderQueue(); }
+function say(t){ $('live').textContent = t; }
+function showErr(t){ $('err').textContent = t; $('err').hidden = !t; }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+
+/* ---------- actions ---------- */
+function applyPreset(p){
+  Object.assign(st, { preset:p.id, hb:null, frameTouched:false, codec:p.codec, rf:p.rf || st.rf, vb:p.vb || 0, ab:p.ab, fps:p.fps || '', fmt:p.fmt || 'MP4' });
+  const it = curItem();
+  if (p.o) { st.o = p.o; st.size = p.size; }
+  else {
+    // keep the video's own shape; pick the same size class in that shape
+    const so = it ? orientOf(turnOf(st.rot)%180 ? it.info.h : it.info.w, turnOf(st.rot)%180 ? it.info.w : it.info.h) : 'h';
+    st.o = so; st.size = so === 'h' ? p.size : (SAME_CLASS[p.size][so] || SIZES[so][0][1]);
+  }
+  render();
+}
+function pickHb(name, custom){
+  Object.assign(st, { preset:null, hb:{name, custom}, frameTouched:false });
+  const p = custom && userPresets.custom.find(x => x.name === name);
+  if (p) Object.assign(st, { rot:p.angle, fh:!!p.hflip, fv:false }); // show the preset's own rotation on the buttons
+  render();
+}
+function touchFrame(){ st.frameTouched = true; if (!st.hb) st.preset = null; }
+
+async function addFiles(paths){
+  showErr('');
+  for (const p of paths) {
+    const item = { id: nextId++, path: p, name: baseName(p), status:'ready', pct:0, info:null, size:0 };
+    try {
+      const r = await api.invoke('probe', { path: p });
+      const t = r.title;
+      item.info = { w: t.Geometry.Width, h: t.Geometry.Height, fps: t.FrameRate.Num / t.FrameRate.Den, dur: t.Duration.Ticks / 90000 };
+      item.size = r.size;
+    } catch (e) { showErr(`${baseName(p)}: ${e}`); continue; }
+    queue.push(item);
+    if (!curId) select(item.id, true);
+  }
+  render();
+}
+function select(id, fresh){
+  curId = id;
+  const it = curItem();
+  if (fresh && it && st.preset) { const p = PRESETS.find(x => x.id === st.preset); if (p) { applyPreset(p); return; } }
+  render();
+}
+
+async function uniqueOut(item){
+  const ext = st.hb ? 'mp4' : (st.fmt === 'MKV' ? 'mkv' : 'mp4');
+  const dir = st.outDir || dirName(item.path), stem = item.name.replace(/\.[^.]+$/, '') + '_MyBrake';
+  for (let n = 1; n < 1000; n++) {
+    const out = `${dir}\\${stem}${n > 1 ? ` (${n})` : ''}.${ext}`;
+    if (out.toLowerCase() === item.path.toLowerCase()) continue;
+    if (!api || !(await api.invoke('exists', { path: out }))) return out;
+  }
+  throw new Error('Could not find a free file name');
+}
+
+async function runNext(){
+  const item = queue.find(q => q.status === 'ready');
+  if (!item) { running = null; paused = false; $('eta').textContent = '—'; render(); say('All done'); return; }
+  running = item; item.status = 'running'; item.pct = 0; render();
+  const snap = JSON.parse(JSON.stringify(st));
+  try {
+    const out = await uniqueOut(item);
+    item.out = out;
+    await api.invoke('encode', { id: item.id, args: buildArgs(item, snap, out) });
+  } catch (e) { item.status = 'failed'; showErr(String(e)); running = null; render(); runNext(); }
+}
+
+/* ---------- events ---------- */
+$('open').onclick = async () => { if (!api) return demoAdd(); const r = await api.openFiles(); if (r) addFiles(Array.isArray(r) ? r : [r]); };
+$('stage').onclick = () => { if (!curItem()) $('open').click(); };
+$('rowSave').onclick = async () => { if (!api) return; const d = await api.pickFolder(); if (d) { st.outDir = d; render(); } };
+$('rowVideo').onclick = $('rowAudio').onclick = () => { $('adv').open = true; $('adv').scrollIntoView({behavior:'smooth', block:'nearest'}); };
+$('seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; touchFrame();
+  st.size = (SAME_CLASS[st.size] && SAME_CLASS[st.size][b.dataset.o]) || SIZES[b.dataset.o][0][1]; st.o = b.dataset.o; render(); };
+$('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; touchFrame(); st.size = b.dataset.s; render(); };
+$('rotL').onclick = () => { st.rot -= 90; render(); };
+$('rotR').onclick = () => { st.rot += 90; render(); };
+$('flipH').onclick = () => { st.fh = !st.fh; render(); };
+$('flipV').onclick = () => { st.fv = !st.fv; render(); };
+$('resetFrame').onclick = () => { Object.assign(st, { rot:0, fh:false, fv:false }); render(); };
+$('chips').onclick = e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  if (c.id === 'moreBtn') { $('more').classList.toggle('open'); renderChips(); if ($('more').classList.contains('open')) $('moreSel').focus(); return; }
+  if (c.dataset.hb) return pickHb(decodeURIComponent(c.dataset.hb), true);
+  applyPreset(PRESETS.find(p => p.id === c.dataset.p));
+};
+$('moreSel').onchange = e => { if (e.target.value) { pickHb(e.target.value, userPresets.custom.some(p => p.name === e.target.value)); $('more').classList.remove('open'); renderChips(); } };
+const custom = () => { st.preset = null; st.hb = null; };
+$('encSeg').onclick = e => { const b = e.target.closest('button'); if (b) { custom(); st.codec = b.dataset.v; render(); } };
+$('fmtSeg').onclick = e => { const b = e.target.closest('button'); if (b) { custom(); st.fmt = b.dataset.v; render(); } };
+$('rf').oninput = e => { custom(); st.vb = 0; st.rf = Number(e.target.value); render(); };
+$('ab').onchange = e => { custom(); st.ab = Number(e.target.value); render(); };
+$('fps').onchange = e => { custom(); st.fps = e.target.value; render(); };
+$('queue').onclick = async e => {
+  const x = e.target.closest('[data-x]');
+  if (x) {
+    const id = Number(x.dataset.x), q = queue.find(i => i.id === id);
+    if (q && q.status === 'running') { if (api) await api.invoke('cancel'); else demoFinish(false); return; }
+    queue = queue.filter(i => i.id !== id); if (curId === id) curId = queue.length ? queue[0].id : null; render(); return;
+  }
+  const row = e.target.closest('.q'); if (row) select(Number(row.dataset.id));
+};
+$('clear').onclick = () => { queue = queue.filter(q => q.status === 'ready' || q.status === 'running'); if (!curItem()) curId = queue.length ? queue[0].id : null; render(); };
+$('go').onclick = async () => {
+  if (!running) { if (!api) return demoRun(); return runNext(); }
+  paused = !paused;
+  if (api) { try { await api.invoke('pause', { on: paused }); } catch (e) { paused = !paused; showErr(String(e)); } }
+  render();
+};
+
+/* theme: follows Windows until you pick one */
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+const MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+function isDark(){ const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+function paintTheme(){ $('themeIc').innerHTML = isDark() ? SUN : MOON; }
+try { const t = localStorage.getItem('mybrake-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+$('theme').onclick = () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('mybrake-theme', t); } catch {} paintTheme(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTheme);
+paintTheme();
+addEventListener('resize', renderFrame);
+
+/* ---------- backend events ---------- */
+if (api) {
+  api.listen('encode-progress', e => {
+    const q = queue.find(i => i.id === e.payload.id); if (!q) return;
+    q.pct = e.payload.pct; $('eta').textContent = e.payload.eta || '—';
+    const row = document.querySelector(`.q[data-id="${q.id}"]`);
+    if (row) { row.querySelector('.fill').style.width = q.pct + '%'; row.querySelector('.n span').textContent = paused ? 'Paused' : Math.round(q.pct) + '%'; }
+  });
+  api.listen('encode-done', e => {
+    const q = queue.find(i => i.id === e.payload.id); if (!q) return;
+    q.status = e.payload.ok ? 'done' : (q.status === 'running' && e.payload.cancelled ? 'cancelled' : 'failed');
+    if (e.payload.ok) { q.pct = 100; say(`${q.name} finished`); }
+    running = null; paused = false; render(); runNext();
+  });
+  api.listen('tauri://drag-enter', () => $('win').classList.add('dragging'));
+  api.listen('tauri://drag-leave', () => $('win').classList.remove('dragging'));
+  api.listen('tauri://drag-drop', e => { $('win').classList.remove('dragging'); if (e.payload.paths && e.payload.paths.length) addFiles(e.payload.paths); });
+  api.invoke('user_presets').then(r => {
+    userPresets = r;
+    $('moreSel').innerHTML = '<option value="">All HandBrake presets…</option>' +
+      r.groups.map(g => `<optgroup label="${escapeHtml(g.name)}">${g.presets.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</optgroup>`).join('');
+    render();
+  }).catch(() => {});
+} else {
+  $('moreSel').innerHTML = '<option value="">All HandBrake presets…</option><optgroup label="General"><option>Fast 1080p30</option><option>HQ 1080p30 Surround</option></optgroup>';
+  userPresets = { path:'demo', custom:[{name:'VSL', angle:270, hflip:1}], groups:[] };
+}
+
+/* ---------- demo mode (plain browser only) ---------- */
+let demoTimer = null;
+function demoAdd(){ queue.push({ id: nextId++, path:'D:\\Videos\\Holiday_Trip_2026.mov', name:'Holiday_Trip_2026.mov', status:'ready', pct:0, info:{w:3840,h:2160,fps:29.97,dur:768}, size:4.2e9 });
+  if (!curId) select(queue[queue.length-1].id, true); else render(); }
+function demoRun(){ const q = queue.find(i => i.status === 'ready'); if (!q) return; running = q; q.status = 'running'; render();
+  demoTimer = setInterval(() => { if (paused) return; q.pct = Math.min(100, q.pct + 2); $('eta').textContent = Math.round((100-q.pct)/5)+'s';
+    if (q.pct >= 100) demoFinish(true); else renderQueue(); }, 120); }
+function demoFinish(ok){ clearInterval(demoTimer); if (running) running.status = ok ? 'done' : 'cancelled'; running = null; paused = false; $('eta').textContent = '—'; render(); }
+if (!api) demoAdd();
+
+render();
+
+/* ---------- self-check: crop maths verified against HandBrakeCLI 1.11.2 ---------- */
+(function(){
+  const s = { rot:0, fh:false, fv:false, size:'1080×1350' };
+  const a1 = frameArgs({w:1920,h:1080}, s).join(' ');
+  console.assert(a1.includes('--crop 0:0:528:528 -w 1080 -l 1350'), 'feed crop', a1);
+  const a2 = frameArgs({w:1920,h:1080}, { ...s, rot:90 }).join(' ');
+  console.assert(a2.includes('--rotate=angle=90:hflip=0') && a2.includes('--crop 284:284:0:0'), 'rotated crop', a2);
+  const a3 = frameArgs({w:1920,h:1080}, { ...s, size:'1920×1080', fv:true }).join(' ');
+  console.assert(a3.includes('--rotate=angle=180:hflip=1') && a3.includes('--crop 0:0:0:0'), 'flip v', a3);
+})();
+window.MyBrake = { buildArgs, frameArgs, st };
+</script>
+</body>
+</html>
